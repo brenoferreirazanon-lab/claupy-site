@@ -1,0 +1,32 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Claupy | Sites para pequenos negócios</title><link rel="stylesheet" href="style.css">
+<header><b style="font-size:1.5rem">Claupy</b><nav><a href="#servicos">Preços</a> &nbsp; <a href="#contato">Contato</a></nav></header>
+<main><p id="aviso" class="card" hidden></p>
+<section><h1>Seu negócio aberto também na internet</h1><p>Criamos sites profissionais para barbearias, restaurantes, lojas de roupas, oficinas, salões de beleza e outros pequenos negócios.</p><a class="btn" href="#contato">Solicitar orçamento</a></section>
+<section id="servicos"><h2>Serviços e preços</h2><div class="grid">
+<div class="card"><h3>Criação de site</h3><p class="preco" id="site">R$ 300,00</p><p>Desenvolvimento, design personalizado, adaptação para celulares e botões de contato.</p><a class="btn" href="#contato" data-s="site">Contratar site</a></div>
+<div class="card"><h3>Manutenção</h3><p class="preco"><span id="manutencao">R$ 50,00</span> por mês</p><p>Pequenas atualizações, correções, troca de conteúdo, suporte e acompanhamento.</p><a class="btn" href="#contato" data-s="manutencao">Contratar manutenção</a></div>
+<div class="card"><h3>Projeto personalizado</h3><p class="preco">Sob consulta</p><p>Precisa de algo diferente? Conte a ideia e enviamos um orçamento.</p><a class="btn" href="#contato" data-s="personalizado">Pedir orçamento</a></div></div></section>
+<section><h2>Por que a Claupy</h2><div class="grid"><p>Preço claro antes de começar.</p><p>Site feito para o seu tipo de negócio.</p><p>Clientes falam com você em um toque.</p><p>Acompanhamento depois da entrega.</p></div></section>
+<section id="contato"><h2>Fale com a gente</h2><form class="card" id="f">
+<input name="nome" placeholder="Seu nome" aria-label="Nome" required maxlength="80"><input name="contato" placeholder="WhatsApp ou e-mail" aria-label="Contato" required minlength="8">
+<select name="servico" aria-label="Serviço"><option value="site">Criação de site</option><option value="manutencao">Manutenção mensal</option><option value="personalizado">Orçamento personalizado</option></select>
+<textarea name="mensagem" placeholder="Sobre o seu negócio" aria-label="Mensagem"></textarea>
+<div id="pg"><select name="metodo" aria-label="Forma de pagamento"><option value="pix">Pix</option><option value="cartao">Cartão (Visa, Mastercard e outros)</option></select></div>
+<p><button value="leads">Enviar pedido</button> <button value="checkout" id="pagar">Finalizar pagamento</button></p><p id="msg" role="status"></p></form><p id="links"></p></section></main>
+<footer>Claupy. Os dados enviados são usados apenas para responder ao seu pedido.</footer>
+<script>
+const $=s=>document.querySelector(s),f=$('#f'),qs=new URLSearchParams(location.search),teste=qs.has('preview');
+const aviso=t=>{$('#aviso').textContent=t;$('#aviso').hidden=false};
+if(teste)aviso('Modo de visualização: pedidos ficam marcados como teste.');
+if(qs.has('pagamento'))aviso('Você voltou do Mercado Pago. O pagamento só é confirmado após a validação oficial.');
+let cfg={pix:true,cartao:true};
+const ui=()=>{const s=f.servico.value!=='personalizado'&&(cfg.pix||cfg.cartao);$('#pg').hidden=$('#pagar').hidden=!s};
+f.servico.onchange=ui;document.querySelectorAll('[data-s]').forEach(a=>a.onclick=()=>{f.servico.value=a.dataset.s;ui()});
+fetch('/api/config').then(r=>r.json()).then(c=>{cfg=c;for(const k of['site','manutencao'])$('#'+k).textContent=c[k].toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+for(const o of[...f.metodo.options])if(!c[o.value])o.remove();ui();
+const add=(t,h)=>{const a=document.createElement('a');a.className='btn';a.textContent=t;a.href=h;a.target='_blank';$('#links').append(a,' ')};
+if(c.whatsapp)add('Chamar no WhatsApp','https://wa.me/'+c.whatsapp);if(c.email)add('Enviar e-mail','mailto:'+c.email)});
+f.onsubmit=async e=>{e.preventDefault();const b=e.submitter,acao=b.value||'leads';b.disabled=true;$('#msg').textContent='Enviando…';
+try{const r=await fetch('/api/'+acao,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(f)),teste})}),d=await r.json();
+if(d.url){top.location=d.url;return}$('#msg').textContent=r.ok?'Pedido enviado. Entraremos em contato.':d.erro}catch{$('#msg').textContent='Sem conexão. Tente novamente.'}b.disabled=false};
+</script></html>

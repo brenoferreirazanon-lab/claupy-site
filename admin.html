@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Claupy | Painel</title><link rel="stylesheet" href="style.css">
+<main><form id="login" class="card" style="max-width:360px;margin:10vh auto" hidden><h2>Painel Claupy</h2><input name="usuario" placeholder="Usuário" required><input name="senha" type="password" placeholder="Senha" required><button>Entrar</button><p id="erro"></p></form>
+<div id="app" hidden><nav id="nav"></nav><section id="view"></section></div></main>
+<script>
+const $=s=>document.querySelector(s);let D,aba='Resumo';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const api=(u,m='GET',b)=>fetch('/api/'+u,{method:m,headers:{'Content-Type':'application/json'},body:m==='GET'?undefined:JSON.stringify(b||{})});
+async function load(){const r=await api('admin');$('#login').hidden=r.ok;$('#app').hidden=!r.ok;if(r.ok){D=await r.json();draw()}}
+$('#login').onsubmit=async e=>{e.preventDefault();const r=await api('login','POST',Object.fromEntries(new FormData(e.target)));if(r.ok){e.target.reset();load()}else $('#erro').textContent=(await r.json()).erro};
+const F={leads:['nome','contato','servico','mensagem','status'],clientes:['nome','contato','negocio','observacao'],projetos:['nome','cliente','status','prazo'],mensalidades:['cliente','valor','vencimento','status']};
+const T={Resumo:0,Pedidos:'leads',Clientes:'clientes',Projetos:'projetos',Mensalidades:'mensalidades',Pagamentos:1,Configurações:2,'Ver como cliente':3};
+const table=(h,rows)=>rows.length?`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}`).join('')}</tr>${rows.join('')}</table></div>`:'<p>Nada registrado ainda.</p>';
+function draw(){$('#nav').innerHTML=Object.keys(T).map(n=>`<button data-a="${n}">${n}</button>`).join(' ')+' <button id="sair">Sair</button>';
+const v=$('#view'),c=T[aba];let h=`<h2>${aba}</h2>`;
+if(c===0){const ok=D.pagamentos.filter(p=>p.status==='approved'&&!p.teste);h+='<div class="grid">'+[['Pedidos novos',D.leads.filter(l=>l.status==='novo').length],['Clientes',D.clientes.length],['Projetos abertos',D.projetos.filter(p=>p.status!=='concluído').length],['Recebido online',brl(ok.reduce((s,p)=>s+p.valor,0))],['Mensalidades não pagas',D.mensalidades.filter(m=>m.status!=='pago').length]].map(([a,b])=>`<div class="card">${a}<p class="preco">${b}</p></div>`).join('')+'</div>'}
+else if(c===1)h+=table(['Data','Cliente','Serviço','Valor','Status'],D.pagamentos.map(p=>`<tr><td>${esc(p.data.slice(0,10))}<td>${esc(p.cliente)}${p.teste?' (teste)':''}<td>${esc(p.servico)}<td>${brl(p.valor)}<td>${esc(p.status)}`));
+else if(c===2){const g=D.config;h+=`<form id="cfg" class="card">${[['whatsapp','WhatsApp com 55 e DDD'],['email','E-mail'],['site','Preço do site'],['manutencao','Preço da manutenção']].map(([k,l])=>`<label>${l}<input name="${k}" value="${esc(g[k])}"></label>`).join('')}<label><input type="checkbox" name="pix" ${g.pix?'checked':''}> Pix</label> <label><input type="checkbox" name="cartao" ${g.cartao?'checked':''}> Cartão</label><p><button>Salvar</button></p></form><p>Access Token: ${D.mp.token?'configurado':'falta configurar no .env'}. Segredo do webhook: ${D.mp.webhook?'configurado':'falta configurar no .env'}. URL do webhook: ${esc(D.mp.url)}</p>`}
+else if(c===3)h+=`<p><button data-w="100%">Computador</button> <button data-w="380px">Celular</button></p><iframe src="/?preview=1" title="Visão do cliente" style="max-width:100%"></iframe>`;
+else h+=`<form id="reg" class="card"><input type="hidden" name="id">${F[c].map(k=>`<input name="${k}" placeholder="${k}" aria-label="${k}" ${k==='vencimento'||k==='prazo'?'type="date"':''}>`).join('')}<button>Salvar</button></form><p>Status sugeridos: novo, em andamento, concluído; mensalidades: pendente, pago.</p>`+table([...F[c],'ações'],D[c].map(x=>`<tr>${F[c].map(k=>`<td>${esc(x[k])}`).join('')}<td><button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Excluir</button>`));
+v.innerHTML=h}
+document.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,c=T[aba];
+if(d.a){aba=d.a;load()}if(b.id==='sair'){await api('logout','POST');load()}if(d.w)$('iframe').style.width=d.w;
+if(d.e){const x=D[c].find(y=>y.id===d.e);for(const k of['id',...F[c]])$('#reg')[k==='id'?'querySelector':'querySelector'](`[name=${k}]`).value=x[k]||''}
+if(d.d){if(b.textContent==='Excluir'){b.textContent='Confirmar';return}await api(`admin/${c}/${d.d}`,'DELETE');load()}};
+document.addEventListener('submit',async e=>{if(!['cfg','reg'].includes(e.target.getAttribute('id')))return;e.preventDefault();const f=e.target,b=Object.fromEntries(new FormData(f));
+const cfg=f.getAttribute('id')==='cfg';if(cfg){b.pix='pix'in b;b.cartao='cartao'in b}
+const r=await api(cfg?'admin/config':'admin/'+T[aba],'POST',b);if(!r.ok)return alert((await r.json()).erro);load()});
+load();
+</script></html>
